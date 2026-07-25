@@ -1,6 +1,17 @@
 version: '3.8'
 
 services:
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin-web
+    restart: always
+    ports:
+      - "8090:80"  # Mở ở port 8080 trên trình duyệt
+    environment:
+      PMA_HOST: mysql  # Tên service mysql ở trên
+      MYSQL_ROOT_PASSWORD: root
+    networks:
+      - microservices-net
   mysql:
     image: mysql:8.0
     container_name: mysql-db

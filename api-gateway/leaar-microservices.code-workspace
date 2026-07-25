@@ -1,0 +1,44 @@
+{
+	"folders": [
+		{
+			"name": "API Gateway",
+			"path": "."
+		},
+		{
+			"name": "Inventory Service",
+			"path": "../inventory-service"
+		},
+		{
+			"name": "Notification Service",
+			"path": "../notification-service"
+		},
+		{
+			"name": "Order Service",
+			"path": "../order-service"
+		},
+		{
+			"name": "learn microservices (Configs Only)",
+			"path": "..",
+			"settings": {
+				"files.exclude": {
+					"api-gateway": true,
+					"inventory-service": true,
+					"notification-service": true,
+					"order-service": true
+				}
+			}
+		}
+	],
+	"settings": {
+		"files.exclude": {
+			"**/target": true,
+			"**/.mvn": true,
+			"**/.idea": true
+		},
+		"files.watcherExclude": {
+			"**/target/**": true,
+			"**/.mvn/**": true,
+			"**/.idea/**": true
+		}
+	}
+}
