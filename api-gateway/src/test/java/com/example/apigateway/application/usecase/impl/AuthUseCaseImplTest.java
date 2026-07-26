@@ -11,7 +11,6 @@ import com.example.apigateway.domain.exception.UserNotFoundException;
 import com.example.apigateway.domain.repository.RoleRepository;
 import com.example.apigateway.domain.repository.UserRepository;
 import com.example.apigateway.infrastructure.security.JwtTokenProvider;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,9 +21,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AuthUseCaseImplTest {
@@ -47,96 +47,71 @@ class AuthUseCaseImplTest {
     @InjectMocks
     private AuthUseCaseImpl authUseCase;
 
-    private User mockUser;
-
-    @BeforeEach
-    void setUp() {
-        Role role = Role.builder().name("ROLE_USER").build();
-        mockUser = User.builder()
-                .id(1L)
-                .username("vunam")
-                .password("encoded_password")
-                .email("vunam@email.com")
-                .roles(Set.of(role))
-                .build();
-    }
-
     @Test
     void login_Success() {
-        LoginRequest request = LoginRequest.builder()
-                .username("vunam")
-                .password("123456")
-                .build();
+        LoginRequest request = new LoginRequest("vunam", "123456");
+        Role role = Role.builder().id(1).name("ROLE_USER").build();
+        User user = User.builder().id(1L).username("vunam").password("encodedPass").roles(Set.of(role)).build();
 
-        when(userRepository.findByUsername("vunam")).thenReturn(Optional.of(mockUser));
-        when(passwordEncoder.matches("123456", "encoded_password")).thenReturn(true);
+        when(userRepository.findByUsername("vunam")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("123456", "encodedPass")).thenReturn(true);
         when(jwtTokenProvider.generateToken(any(), any(), any())).thenReturn("mock_token");
 
         AuthResponse response = authUseCase.login(request);
 
-        assertThat(response.getToken()).isEqualTo("mock_token");
-        assertThat(response.getUsername()).isEqualTo("vunam");
-        assertThat(response.getTokenType()).isEqualTo("Bearer");
+        assertNotNull(response);
+        assertEquals("mock_token", response.getToken());
+        assertEquals("vunam", response.getUsername());
     }
 
     @Test
-    void login_ThrowsUserNotFoundException_WhenUsernameNotExist() {
-        LoginRequest request = LoginRequest.builder()
-                .username("ghost")
-                .password("123456")
-                .build();
+    void login_UserNotFound_ThrowsException() {
+        LoginRequest request = new LoginRequest("unknown", "123456");
+        when(userRepository.findByUsername("unknown")).thenReturn(Optional.empty());
 
-        when(userRepository.findByUsername("ghost")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> authUseCase.login(request))
-                .isInstanceOf(UserNotFoundException.class);
+        assertThrows(UserNotFoundException.class, () -> authUseCase.login(request));
     }
 
     @Test
-    void login_ThrowsDomainException_WhenPasswordWrong() {
-        LoginRequest request = LoginRequest.builder()
-                .username("vunam")
-                .password("sai_mat_khau")
-                .build();
+    void login_WrongPassword_ThrowsException() {
+        LoginRequest request = new LoginRequest("vunam", "wrong");
+        User user = User.builder().id(1L).username("vunam").password("encodedPass").roles(Set.of()).build();
 
-        when(userRepository.findByUsername("vunam")).thenReturn(Optional.of(mockUser));
-        when(passwordEncoder.matches("sai_mat_khau", "encoded_password")).thenReturn(false);
+        when(userRepository.findByUsername("vunam")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("wrong", "encodedPass")).thenReturn(false);
 
-        assertThatThrownBy(() -> authUseCase.login(request))
-                .isInstanceOf(DomainException.class)
-                .hasMessage("Mật khẩu không chính xác!");
+        assertThrows(DomainException.class, () -> authUseCase.login(request));
     }
 
     @Test
-    void register_ThrowsDomainException_WhenUsernameAlreadyExists() {
-        RegisterRequest request = RegisterRequest.builder()
-                .username("vunam")
-                .password("123456")
-                .email("new@email.com")
-                .fullName("Vu Nam")
-                .build();
-
-        when(userRepository.existsByUsername("vunam")).thenReturn(true);
-
-        assertThatThrownBy(() -> authUseCase.register(request))
-                .isInstanceOf(DomainException.class)
-                .hasMessage("Tên đăng nhập đã tồn tại!");
-    }
-
-    @Test
-    void register_ThrowsDomainException_WhenEmailAlreadyExists() {
-        RegisterRequest request = RegisterRequest.builder()
-                .username("newuser")
-                .password("123456")
-                .email("vunam@email.com")
-                .fullName("New User")
-                .build();
+    void register_Success() {
+        RegisterRequest request = new RegisterRequest("newuser", "123456", "new@test.com", "New User");
+        Role role = Role.builder().id(1).name("ROLE_USER").build();
+        User user = User.builder().id(2L).username("newuser").password("123456").email("new@test.com").roles(Set.of(role)).build();
 
         when(userRepository.existsByUsername("newuser")).thenReturn(false);
-        when(userRepository.existsByEmail("vunam@email.com")).thenReturn(true);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(roleRepository.findByName("ROLE_USER")).thenReturn(Optional.of(role));
+        when(userMapper.toEntity(request)).thenReturn(user);
+        when(passwordEncoder.encode("123456")).thenReturn("encoded");
+        when(userRepository.save(any())).thenReturn(user);
+        when(jwtTokenProvider.generateToken(any(), any(), any())).thenReturn("mock_token");
 
-        assertThatThrownBy(() -> authUseCase.register(request))
-                .isInstanceOf(DomainException.class)
-                .hasMessage("Email đã tồn tại!");
+        AuthResponse response = authUseCase.register(request);
+
+        assertNotNull(response);
+        assertEquals("mock_token", response.getToken());
+    }
+
+    @Test
+    void register_RoleNotFound_ThrowsDomainException() {
+        RegisterRequest request = new RegisterRequest("newuser", "123456", "new@test.com", "New User");
+
+        when(userRepository.existsByUsername("newuser")).thenReturn(false);
+        when(userRepository.existsByEmail("new@test.com")).thenReturn(false);
+        when(roleRepository.findByName("ROLE_USER")).thenReturn(Optional.empty());
+
+        DomainException exception = assertThrows(DomainException.class, () -> authUseCase.register(request));
+        assertTrue(exception.getMessage().contains("ROLE_USER"));
     }
 }

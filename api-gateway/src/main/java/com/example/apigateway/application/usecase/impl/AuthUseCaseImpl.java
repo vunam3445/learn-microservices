@@ -62,9 +62,8 @@ public class AuthUseCaseImpl implements AuthUseCase {
             throw new DomainException("Email đã tồn tại!");
         }
 
-        // Tự động tìm hoặc tạo ROLE_USER nếu chưa có trong DB
         Role defaultRole = roleRepository.findByName("ROLE_USER")
-                .orElseGet(() -> roleRepository.save(Role.builder().name("ROLE_USER").build()));
+                .orElseThrow(() -> new DomainException("Vai trò mặc định ROLE_USER chưa được khởi tạo trong hệ thống!"));
 
         User user = userMapper.toEntity(request);
         user.setPassword(passwordEncoder.encode(request.getPassword()));

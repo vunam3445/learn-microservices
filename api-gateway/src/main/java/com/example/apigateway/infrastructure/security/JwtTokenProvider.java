@@ -55,45 +55,33 @@ public class JwtTokenProvider {
         }
     }
 
-    public Long getUserIdFromToken(String token) {
-        if (token == null || token.isEmpty() || !validateToken(token)) {
-            throw new IllegalArgumentException("Token không hợp lệ hoặc đã hết hạn!");
+    private Claims extractClaims(String token) {
+        if (token == null || token.isEmpty()) {
+            throw new IllegalArgumentException("Token không được để trống!");
         }
+        try {
+            return Jwts.parser()
+                    .verifyWith(getSigningKey())
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new IllegalArgumentException("Token không hợp lệ hoặc đã hết hạn!", e);
+        }
+    }
 
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
+    public Long getUserIdFromToken(String token) {
+        Claims claims = extractClaims(token);
         return Long.parseLong(claims.getSubject());
     }
 
     public String getUsernameFromToken(String token) {
-        if (token == null || token.isEmpty() || !validateToken(token)) {
-            throw new IllegalArgumentException("Token không hợp lệ hoặc đã hết hạn!");
-        }
-
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
+        Claims claims = extractClaims(token);
         return claims.get("username", String.class);
     }
 
     public Set<String> getRolesFromToken(String token) {
-        if (token == null || token.isEmpty() || !validateToken(token)) {
-            throw new IllegalArgumentException("Token không hợp lệ hoặc đã hết hạn!");
-        }
-
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-
+        Claims claims = extractClaims(token);
         Object rolesObject = claims.get("roles");
         if (rolesObject instanceof Collection<?>) {
             return ((Collection<?>) rolesObject).stream()

@@ -2,30 +2,35 @@ package com.example.apigateway.infrastructure.security;
 
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
+import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.Refill;
+import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
 
 @Component
+@RequiredArgsConstructor
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    // Cache các bucket theo IP (Hoặc lưu trữ qua Redis Proxy Manager)
-    private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    private final LettuceBasedProxyManager<String> proxyManager;
 
-    private Bucket createNewBucket() {
-        // Cấu hình: Tối đa 100 request / 1 phút
-        Bandwidth limit = Bandwidth.classic(100, Refill.greedy(100, Duration.ofMinutes(1)));
-        return Bucket.builder().addLimit(limit).build();
+    private static final Set<String> TRUSTED_PROXIES = Set.of("127.0.0.1", "0:0:0:0:0:0:0:1", "::1");
+
+    private Bucket resolveBucket(String key) {
+        BucketConfiguration configuration = BucketConfiguration.builder()
+                .addLimit(Bandwidth.classic(100, Refill.greedy(100, Duration.ofMinutes(1))))
+                .build();
+        return proxyManager.builder().build(key, configuration);
     }
 
     @Override
@@ -33,15 +38,12 @@ public class RateLimitingFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
 
-        // Lấy IP của Client (hoặc Username nếu đã login)
         String clientIp = getClientIP(request);
-        Bucket bucket = cache.computeIfAbsent(clientIp, k -> createNewBucket());
+        Bucket bucket = resolveBucket(clientIp);
 
-        // Kiểm tra xem bucket còn Token hay không
         if (bucket.tryConsume(1)) {
             filterChain.doFilter(request, response);
         } else {
-            // Vượt quá giới hạn -> Trả về HTTP 429 Too Many Requests
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("""
@@ -55,10 +57,13 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private String getClientIP(HttpServletRequest request) {
-        String xfHeader = request.getHeader("X-Forwarded-For");
-        if (xfHeader == null) {
-            return request.getRemoteAddr();
+        String remoteAddr = request.getRemoteAddr();
+        if (remoteAddr != null && TRUSTED_PROXIES.contains(remoteAddr)) {
+            String xfHeader = request.getHeader("X-Forwarded-For");
+            if (xfHeader != null && !xfHeader.isBlank()) {
+                return xfHeader.split(",")[0].trim();
+            }
         }
-        return xfHeader.split(",")[0];
+        return remoteAddr != null ? remoteAddr : "unknown";
     }
 }
