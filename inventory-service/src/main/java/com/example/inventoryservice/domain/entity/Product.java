@@ -2,10 +2,10 @@ package com.example.inventoryservice.domain.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.SoftDelete;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "products")
@@ -14,6 +14,7 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@SoftDelete
 public class Product {
 
     @Id
@@ -32,7 +33,10 @@ public class Product {
     @Column(nullable = false, precision = 13, scale = 2)
     private BigDecimal price;
 
-    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Column(name = "total_stock", nullable = false)
     @Builder.Default
-    private List<Stock> stocks = new ArrayList<>();
+    private Integer totalStock = 0;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 }
