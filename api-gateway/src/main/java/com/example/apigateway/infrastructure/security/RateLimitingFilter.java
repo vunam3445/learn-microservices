@@ -3,7 +3,6 @@ package com.example.apigateway.infrastructure.security;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.BucketConfiguration;
-import io.github.bucket4j.Refill;
 import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,9 +27,12 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private Bucket resolveBucket(String key) {
         BucketConfiguration configuration = BucketConfiguration.builder()
-                .addLimit(Bandwidth.classic(100, Refill.greedy(100, Duration.ofMinutes(1))))
+                .addLimit(Bandwidth.builder()
+                        .capacity(100)
+                        .refillGreedy(100, Duration.ofMinutes(1))
+                        .build())
                 .build();
-        return proxyManager.builder().build(key, configuration);
+        return proxyManager.builder().build(key, () -> configuration);
     }
 
     @Override
