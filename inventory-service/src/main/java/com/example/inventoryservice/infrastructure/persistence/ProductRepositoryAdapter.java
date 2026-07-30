@@ -27,6 +27,11 @@ public class ProductRepositoryAdapter implements ProductRepository {
     }
 
     @Override
+    public Optional<Product> findByIdWithLock(Long id) {
+        return springDataProductRepository.findByIdWithLock(id);
+    }
+
+    @Override
     public Product save(Product product) {
         return springDataProductRepository.save(product);
     }
@@ -35,4 +40,5 @@ public class ProductRepositoryAdapter implements ProductRepository {
     public void deleteById(Long id) {
         springDataProductRepository.deleteById(id);
     }
+
 }

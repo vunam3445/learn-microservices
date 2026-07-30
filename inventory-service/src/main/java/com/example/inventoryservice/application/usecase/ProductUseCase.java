@@ -10,3 +10,4 @@ public interface ProductUseCase {
 
     void deleteProduct(Long id);
 }
+

@@ -1,6 +1,5 @@
 package com.example.inventoryservice.application.usecase.impl;
 
-import com.example.inventoryservice.application.dto.CreateProductRequest;
 import com.example.inventoryservice.application.dto.PagedResponse;
 import com.example.inventoryservice.application.dto.ProductResponse;
 import com.example.inventoryservice.application.mapper.ProductMapper;

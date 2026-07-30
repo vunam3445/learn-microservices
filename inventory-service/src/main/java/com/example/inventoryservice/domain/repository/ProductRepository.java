@@ -11,7 +11,10 @@ public interface ProductRepository {
 
     Optional<Product> findById(Long id);
 
+    Optional<Product> findByIdWithLock(Long id);
+
     Product save(Product product);
 
     void deleteById(Long id);
+
 }
