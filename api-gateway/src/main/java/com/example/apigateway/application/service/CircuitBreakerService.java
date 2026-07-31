@@ -20,8 +20,8 @@ public class CircuitBreakerService {
         Supplier<T> decoratedSupplier = CircuitBreaker.decorateSupplier(circuitBreaker, supplier);
         try {
             return decoratedSupplier.get();
-        } catch (Throwable throwable) {
-            log.warn("Circuit Breaker [{}] triggered fallback due to: {}", circuitBreakerName, throwable.getMessage());
+        } catch (Exception e) {
+            log.warn("Circuit Breaker [{}] triggered fallback due to: {}", circuitBreakerName, e.getMessage());
             return fallback.get();
         }
     }

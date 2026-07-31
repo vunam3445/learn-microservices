@@ -1,6 +1,7 @@
 package com.example.inventoryservice.application.usecase;
 
 import com.example.inventoryservice.application.dto.DeductStockRequest;
+import com.example.inventoryservice.application.service.IdempotencyService;
 import com.example.inventoryservice.domain.entity.Product;
 import com.example.inventoryservice.domain.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,14 +9,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 public class InventoryUseCaseConcurrencyTest {
@@ -26,10 +31,15 @@ public class InventoryUseCaseConcurrencyTest {
     @Autowired
     private ProductRepository productRepository;
 
+    @MockitoBean
+    private IdempotencyService idempotencyService;
+
     private final Long productId = 2L;
 
     @BeforeEach
     void setUp() {
+        when(idempotencyService.tryProcess(anyString())).thenReturn(true);
+
         // Đảm bảo sản phẩm ID = 2 tồn tại trong DB với tồn kho ban đầu = 200
         Product product = productRepository.findById(productId).orElseGet(() -> 
             Product.builder()
@@ -64,7 +74,7 @@ public class InventoryUseCaseConcurrencyTest {
             executorService.submit(() -> {
                 try {
                     latch.await(); // 250 luồng đứng chờ ở vạch xuất phát
-                    inventoryUseCase.deductStock(new DeductStockRequest(productId, quantityPerDeduct));
+                    inventoryUseCase.deductStock(new DeductStockRequest(UUID.randomUUID().toString(), productId, quantityPerDeduct));
                     successCount.incrementAndGet();
                 } catch (Exception e) {
                     failCount.incrementAndGet();
