@@ -1,6 +1,7 @@
 package com.example.apigateway.infrastructure.config;
 
 import com.example.apigateway.application.service.CircuitBreakerService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,11 +18,12 @@ import org.springframework.web.servlet.function.ServerResponse;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.springframework.web.servlet.function.RouterFunctions.route;
 
+@Slf4j
 @Configuration
 public class GatewayRoutingConfig {
 
@@ -87,7 +89,8 @@ public class GatewayRoutingConfig {
         byte[] bodyBytes = new byte[0];
         try {
             bodyBytes = request.body(byte[].class);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            log.debug("Request has no body or body could not be read: {}", e.getMessage());
         }
 
         RestClient.RequestBodySpec requestSpec = restClient.method(request.method())
@@ -115,7 +118,7 @@ public class GatewayRoutingConfig {
     }
 
     private ServerResponse buildFallbackResponse(String serviceName) {
-        Map<String, Object> body = new HashMap<>();
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", HttpStatus.SERVICE_UNAVAILABLE.value());
         body.put("error", "Service Unavailable");
         body.put("message", "Service temporarily unavailable");

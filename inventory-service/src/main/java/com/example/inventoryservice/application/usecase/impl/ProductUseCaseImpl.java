@@ -2,6 +2,7 @@ package com.example.inventoryservice.application.usecase.impl;
 
 import com.example.inventoryservice.application.dto.CreateProductRequest;
 import com.example.inventoryservice.application.dto.ProductResponse;
+import com.example.inventoryservice.application.dto.UpdateProductRequest;
 import com.example.inventoryservice.application.mapper.ProductMapper;
 import com.example.inventoryservice.application.usecase.ProductUseCase;
 import com.example.inventoryservice.domain.entity.Product;
@@ -27,7 +28,7 @@ public class ProductUseCaseImpl implements ProductUseCase {
                 .name(createProductRequest.getName())
                 .description(createProductRequest.getDescription())
                 .price(createProductRequest.getPrice())
-                .totalStock(createProductRequest.getTotalStock() != null ? createProductRequest.getTotalStock() : 0)
+                .totalStock(createProductRequest.getTotalStock())
                 .build();
         Product savedProduct = productRepository.save(product);
         return productMapper.toResponse(savedProduct);
@@ -35,7 +36,7 @@ public class ProductUseCaseImpl implements ProductUseCase {
 
     @Override
     @Transactional
-    public ProductResponse updateProduct(Long id, CreateProductRequest request) {
+    public ProductResponse updateProduct(Long id, UpdateProductRequest request) {
         Product existingProduct = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException(id));
 
@@ -54,9 +55,9 @@ public class ProductUseCaseImpl implements ProductUseCase {
     @Override
     @Transactional
     public void deleteProduct(Long id) {
-        if (productRepository.findById(id).isEmpty()) {
-            throw new ProductNotFoundException(id);
-        }
-        productRepository.deleteById(id);
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+        productRepository.deleteById(product.getId());
     }
 }
+
